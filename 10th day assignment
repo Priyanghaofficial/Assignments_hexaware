@@ -1,1 +1,156 @@
 
+create database bankdb;
+use bankdb;
+
+create table accounts(
+account_id int primary key,
+account_name varchar(50),
+account_type varchar(20) not null,
+balance decimal(10,2) not null,
+last_txn_date date,
+check(account_type!='savings' or balance>=0)
+) engine=innodb;
+
+create table account_transaction(
+txn_id int primary key,
+account_id int not null,
+amount decimal(10,2) not null,
+txn_date date not null,
+foreign key(account_id) references accounts(account_id)
+) engine=innodb;
+
+create table audit(
+audit_id int primary key auto_increment,
+txn_id int,
+action_type varchar(20),
+old_amount decimal(10,2),
+new_amount decimal(10,2),
+audit_time timestamp default current_timestamp
+) engine=innodb;
+
+create table balance_audit(
+audit_id int primary key auto_increment,
+account_id int,
+old_balance decimal(10,2),
+new_balance decimal(10,2),
+audit_time timestamp default current_timestamp
+) engine=innodb;
+
+delimiter //
+
+create trigger txninsert
+after insert on account_transaction
+for each row
+begin
+insert into audit(txn_id,action_type,old_amount,new_amount)
+values(new.txn_id,'insert',null,new.amount);
+update accounts
+set last_txn_date=(select max(txn_date)
+from account_transaction where account_id=new.account_id)
+where account_id=new.account_id;
+end //
+
+create trigger txnupdate
+after update on account_transaction
+for each row
+begin
+insert into audit(txn_id,action_type,old_amount,new_amount)
+values(new.txn_id,'update',old.amount,new.amount);
+update accounts
+set last_txn_date=(select max(txn_date)
+from account_transaction where account_id=accounts.account_id)
+where account_id in(old.account_id,new.account_id);
+end //
+
+create trigger txndelete
+after delete on account_transaction
+for each row
+begin
+insert into audit(txn_id,action_type,old_amount,new_amount)
+values(old.txn_id,'delete',old.amount,null);
+update accounts
+set last_txn_date=(select max(txn_date)
+from account_transaction where account_id=old.account_id)
+where account_id=old.account_id;
+end //
+
+create trigger balanceguard
+before update on accounts
+for each row
+begin
+if new.account_type='savings' and new.balance<0 then
+signal sqlstate '45000'
+set message_text='Savings balance cannot be negative';
+end if;
+end //
+
+create trigger balancehistory
+after update on accounts
+for each row
+begin
+if old.balance<>new.balance then
+insert into balance_audit(account_id,old_balance,new_balance)
+values(new.account_id,old.balance,new.balance);
+end if;
+end //
+
+delimiter ;
+
+
+insert into accounts values
+(1,'Arun','savings',10000,null),
+(2,'Priya','savings',8000,null),
+(3,'Ravi','savings',2000,null),
+(4,'Divya','savings',12000,null),
+(5,'Kumar','current',15000,null);
+
+select * from accounts;
+
+insert into account_transaction
+values(101,1,1000,'2026-11-28');
+insert into account_transaction
+values(102,1,2000,'2026-11-29');
+select * from audit;
+select * from accounts;
+
+update account_transaction
+set amount=1500
+where txn_id=101;
+select * from audit;
+
+delete from account_transaction
+where txn_id=102;
+select * from audit;
+select * from accounts;
+
+update accounts set balance=balance-500 where account_id=1;
+select * from balance_audit;
+
+delimiter //
+
+create procedure testbalance()
+begin
+declare exit handler for sqlstate '45000'
+begin
+rollback;
+select 'Savings balance cannot be negative' as message;
+end;
+start transaction;
+update accounts
+set balance=balance-3000
+where account_id in(1,2,3,4,5);
+commit;
+end //
+
+delimiter ;
+
+call testbalance();
+
+select * from accounts;
+select * from balance_audit;
+
+-- Check: audit contains 2 inserts, 1 update and 1 delete.
+-- Check: account 1 last_txn_date is 2026-11-28.
+-- Check: balance_audit contains the successful 10000 to 9500 update.
+-- Check: the failed batch leaves balances 9500, 8000, 2000, 12000, 15000.
+-- MySQL has no INSTEAD OF trigger; BEFORE UPDATE and CHECK prevent negative savings balances.

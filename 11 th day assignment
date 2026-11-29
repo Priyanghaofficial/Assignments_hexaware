@@ -1,0 +1,86 @@
+import java.util.Scanner;
+
+public class UtilityBilling {
+    public static void main(String[] args) {
+        Scanner sc=new Scanner(System.in);
+
+        int units;
+        double bill;
+
+        do {
+            System.out.print("Enter units (0 to exit): ");
+            units=sc.nextInt();
+
+            if(units==0)
+                break;
+
+            if(units<0)
+                continue;
+
+            if(units<=100)
+                bill=units*2.0;
+            else if(units<=200)
+                bill=200+(units-100)*3.0;
+            else if(units<=400)
+                bill=500+(units-200)*5.0;
+            else
+                bill=1500+(units-400)*7.0;
+
+            System.out.print("Enter category: ");
+            String category=sc.next();
+
+            int charge=switch(category) {
+                case "domestic" -> 50;
+                case "commercial" -> 100;
+                case "industrial" -> 200;
+                default -> 0;
+            };
+
+            bill=bill+charge;
+
+            System.out.print("Late payment (yes/no): ");
+            String late=sc.next();
+
+            if(late.equals("yes"))
+                bill=bill+bill*0.10;
+
+            System.out.print("Online payment (yes/no): ");
+            String online=sc.next();
+
+            // Multiplication is performed before subtraction.
+            if(online.equals("yes"))
+                bill=bill-bill*0.05;
+
+            System.out.println("Total bill: "+bill);
+
+            for(int i=1;i<=12;i++) {
+                System.out.println("Month "+i+": "+bill);
+            }
+
+        }while(units!=0);
+
+        int a=5;
+        int b=2;
+
+        System.out.println(a/b);
+        System.out.println((double)a/b);
+
+        int x=2147483647;
+
+        System.out.println(x+1);
+        System.out.println((long)x+1);
+
+        double amount=99.75;
+
+        System.out.println((int)amount);
+        System.out.println(Math.round(amount));
+
+        sc.close();
+    }
+}
+
+// Boundary tests before fixed charges:
+// 100=200, 101=203, 200=500, 201=505, 400=1500, 401=1507.
+// Sample input: 100 domestic no no
+// Expected total bill: 250.0
+// Enter 0 to exit and display casting examples.

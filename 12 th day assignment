@@ -1,0 +1,111 @@
+enum VehicleType{
+    CAR(1000),BIKE(500),VAN(1500);
+    private int rate;
+    VehicleType(int rate){
+        this.rate=rate;
+    }
+    public int getRate(){
+        return rate;
+    }
+}
+abstract class Vehicle{
+    private String regno;
+    private VehicleType type;
+    Vehicle(String regno,VehicleType type){
+        if(regno==null||regno.trim().isEmpty()){
+            throw new IllegalArgumentException("Invalid registration number");
+        }
+        this.regno=regno;
+        this.type=type;
+    }
+    public String getRegno(){
+        return regno;
+    }
+    public int getRate(){
+        return type.getRate();
+    }
+    abstract int lateFee(int days);
+}
+interface Insurable{
+    int insurance();
+}
+class Car extends Vehicle implements Insurable{
+    Car(String regno){
+        super(regno,VehicleType.CAR);
+    }
+    int lateFee(int days){
+        return days*200;
+    }
+    public int insurance(){
+        return 500;
+    }
+}
+class Bike extends Vehicle{
+    Bike(String regno){
+        super(regno,VehicleType.BIKE);
+    }
+    int lateFee(int days){
+        return days*100;
+    }
+}
+class Van extends Vehicle implements Insurable{
+    Van(String regno){
+        super(regno,VehicleType.VAN);
+    }
+    int lateFee(int days){
+        return days*300;
+    }
+    public int insurance(){
+        return 800;
+    }
+}
+class Customer{
+    private String name;
+    Customer(String name){
+        this.name=name;
+    }
+    public String getName(){
+        return name;
+    }
+}
+class Rental{
+    private Vehicle vehicle;
+    private Customer customer;
+    private int days;
+    Rental(Vehicle vehicle,Customer customer,int days){
+        this.vehicle=vehicle;
+        this.customer=customer;
+        this.days=days;
+    }
+    public int calculateRent(){
+        return vehicle.getRate()*days;
+    }
+}
+class RentalService{
+    Rental rent(Vehicle vehicle,Customer customer,int days){
+        return new Rental(vehicle,customer,days);
+    }
+}
+class Billing{
+    int calculateBill(Rental rental,Vehicle vehicle,int latedays){
+        return rental.calculateRent()+vehicle.lateFee(latedays);
+    }
+}
+class Printer{
+    void printBill(int amount){
+        System.out.println("Total amount: "+amount);
+    }
+}
+public class Main{
+    public static void main(String[] args){
+        Customer c=new Customer("Priyangha");
+        Car car=new Car("TN01AB1234");
+        RentalService service=new RentalService();
+        Rental rental=service.rent(car,c,3);
+        Billing bill=new Billing();
+        Printer p=new Printer();
+        int amount=bill.calculateBill(rental,car,2);
+        p.printBill(amount);
+        System.out.println("Insurance: "+car.insurance());
+    }
+}
